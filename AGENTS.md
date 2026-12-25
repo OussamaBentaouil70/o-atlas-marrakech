@@ -52,7 +52,6 @@ Rules: never hand-edit `package.json` / `vite.config.ts` (use `npm install`). En
 
 ```
 index.html                       Title "O'Atlas Marrakech · Luxury Weddings & Events", meta, favicon, fonts
-PHPMailer-Inquiry-Setup.md       Reusable end-to-end guide: PHPMailer setup, env, templates, testing, deployment
 src/
   App.tsx                        Page composition, shared inquiry state, sticky WhatsApp, back-to-top
   index.css                      Theme tokens, utilities (zellige pattern, arch, dappled, linen), form field styles
@@ -72,15 +71,11 @@ src/
     PhotoLightbox.tsx            ZoomableImage (click-to-zoom) + PhotoLightbox (portal, Esc/backdrop close)
     Reveal.tsx                   Scroll-in reveal wrapper
     Ornament.tsx                 Star8, Star8Outline, Eyebrow (tone "dark" | "light")
-public/
-  .htaccess                      SPA fallback (`/thank-you`) + deny `.env`
-  api/
-    bootstrap.php                .env loader, `env()` / `e()` / `json_response()` / `render_template()`, PHPMailer includes
-    send-inquiry.php             POST endpoint: validation, honeypot, admin + client emails
-    templates/                   Inline-CSS email HTML (`client-thank-you.php`, `admin-notification.php`)
-    lib/PHPMailer/               PHPMailer 6.12.0 (vendored, no Composer)
-.env                             SMTP / admin / site config (NOT deployed by the build; upload manually)
-.env.example                     Documented template for `.env`
+functions/api/contact.ts         POST /api/contact (Cloudflare Pages Function, Nodemailer/Gmail): validation, honeypot, admin + client emails
+functions/tsconfig.json          Workers types for the function
+wrangler.toml                    Pages config + [vars] site texts (never secrets)
+.dev.vars.example                Secret names for local tests (copy to git-ignored .dev.vars)
+CLOUDFLARE.md                    Hosting, secrets and endpoint tests
 ```
 (Named `EventPromise`, not `Promise`, to avoid shadowing the JS global.)
 
@@ -114,21 +109,19 @@ public/
 Validation: name ≥ 2 chars, valid email, eventType required, guests 1–2000.
 Event date min = today. Server repeats every check.
 
-`submitInquiry` POSTs JSON to `inquiryEndpoint` (`/api/send-inquiry.php`). On success it
+`submitInquiry` POSTs JSON to `inquiryEndpoint` (`/api/contact`). On success it
 sets `submitted` and client-navigates to `/thank-you` (no reference in the URL or UI);
 on failure the form stays filled and shows `submitError`.
 
-Backend (`public/api/send-inquiry.php`):
-1. Rejects non-POST; parses JSON (falls back to `$_POST`).
+Backend (`functions/api/contact.ts`, ported from the old PHPMailer endpoint):
+1. Accepts POST from the site's own origin only (403 otherwise); parses JSON.
 2. Honeypot `website` non-empty → fake success, no email.
-3. Validates and sends the admin notification first (if it fails the request returns 500),
+3. Validates and sends the admin notification first (if it fails the request returns 502),
    then the client thank-you (failure is logged, not fatal).
-4. Returns `{ ok: true }`; returns 503 when SMTP/ADMIN env values are missing.
+4. Returns `{ ok: true }`; returns 500 when the Gmail secrets are missing.
 
-Mail is PHPMailer over SMTP; configuration lives in `.env` (`MAIL_HOST`, `MAIL_PORT`,
-`MAIL_ENCRYPTION`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`,
-`ADMIN_EMAIL`, `ADMIN_NAME`, `SITE_URL`, `WHATSAPP_NUMBER`). `.env` is loaded from one level
-above `public_html`, then `public_html/.env`, then `public/api/.env`.
+Mail is Nodemailer over Gmail SMTP 465 (`cloudflare:sockets`). Secrets in the Cloudflare Pages project:
+`GMAIL_USER`, `GMAIL_APP_PASSWORD`, `FROM_EMAIL`, `ADMIN_EMAIL`; site texts in `wrangler.toml` `[vars]`.
 
 Variant copy (in `InquiryForm.tsx` → `copy`):
 - hero: "Start Planning Your Celebration" / submit "Send inquiry"
@@ -207,14 +200,12 @@ Derived helpers: `primary-hover #333333`, `primary-soft #ffffff` (light accent o
 - Sections use `scroll-mt-*` so anchors clear the fixed navbar.
 - `.btn-primary` / `.btn-light` live in `@layer components` so Tailwind utilities (e.g. `hidden`) can override their `display`.
 - Keep a11y: `aria-label` on icon buttons, `role="dialog"`/`aria-modal`, `aria-invalid`, focus rings.
-- `.htaccess` in `public/` handles the `/thank-you` SPA fallback; `public/api/lib` and
-  `public/api/templates` are denied to browsers. Keep both in the deployed output.
-- `.env` is not copied by Vite; upload it manually (preferably one level above `public_html`).
-- Vite dev does not execute PHP; test the endpoint with `php -S` or on the host.
+- Cloudflare Pages serves `index.html` for `/thank-you` (SPA fallback, no `.htaccess`).
+- Secrets never go in the repo (`.dev.vars`, `.env*` are git-ignored).
+- Vite dev does not run the function; use `npm run build && npm run dev:forms`.
 
 ## 9. Known gaps / TODO
-1. SMTP credentials (`MAIL_PASSWORD`, `MAIL_USERNAME`, `ADMIN_EMAIL`, `SITE_URL`) are
-   placeholders in `.env`; fill them before going live.
+1. Mail secrets live in the Cloudflare Pages project (see `CLOUDFLARE.md`).
 2. Google Tag Manager (`GTM-N3TLW44X`) and Search Console verification are in `index.html`.
 3. Photo files are external to the inlined `dist/index.html` (served from `dist/images/`); keep the folder alongside the page.
 4. No contact details (address, phone, email, map), no legal pages, analytics, SEO schema, or i18n (French/Arabic).

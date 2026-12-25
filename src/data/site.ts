@@ -64,7 +64,7 @@ export const whatsappBusinessNumber = "212728585823";
 export const whatsappIcon = "/images/whatsapp-white-icon.webp";
 
 /** PHP endpoint that sends the client + admin emails. */
-export const inquiryEndpoint = "/api/send-inquiry.php";
+export const inquiryEndpoint = "/api/contact";
 
 export const whatsappLink = (message: string) =>
   `https://wa.me/${whatsappBusinessNumber}?text=${encodeURIComponent(message)}`;

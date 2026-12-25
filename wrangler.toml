@@ -1,0 +1,17 @@
+# Cloudflare Pages configuration (read automatically on each deploy)
+name = "oatlas-marrakech"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-10-01"
+# Nodemailer needs Node's network modules
+compatibility_flags = ["nodejs_compat"]
+
+# Site texts used by functions/api/contact.ts (not secret).
+[vars]
+SITE_NAME = "O'Atlas Marrakech"
+SITE_URL = "https://oatlas-marrakech.reservation-events.com"
+# Keep this in sync with whatsappBusinessNumber in src/data/site.ts
+WHATSAPP_NUMBER = "212728585823"
+TIMEZONE = "Africa/Casablanca"
+
+# GMAIL_USER, GMAIL_APP_PASSWORD, FROM_EMAIL and ADMIN_EMAIL are set as secrets
+# in the Cloudflare dashboard. Never write them in this file: the repository is public.
